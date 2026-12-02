@@ -1,0 +1,23 @@
+{
+  "name": "99x-interactive-art-display",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/setup-assets.mjs",
+    "setup-assets": "node scripts/setup-assets.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "lil-gui": "^0.21.0",
+    "stats.js": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/stats.js": "^0.17.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
