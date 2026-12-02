@@ -17,10 +17,12 @@ To use a recording instead of the webcam, press **V**, drop a video file on the 
 
 ## Hotkeys
 
+The page opens showing only the art. Use these to bring up the tools:
+
 | Key | Action |
 | --- | --- |
 | F | Fullscreen |
-| D | Debug HUD + FPS meter |
+| D | Debug HUD, FPS meter and overlay (landmarks; video and mask can be switched on in the panel) |
 | G | Tuning panel (values persist in this browser) |
 | M | Mirror video |
 | V | Load a video file |
@@ -40,6 +42,9 @@ Pick the USB webcam in the tuning panel (G → Source → Camera). Stand roughly
 - `src/source.ts` — webcam / video-file input
 - `src/vision.ts` — MediaPipe segmentation + pose, motion energy → `Features`
 - `src/state.ts` — attract / notice / mirror / play / portrait / exit
-- `src/debug.ts` — debug view (video, mask, landmarks)
+- `src/choreography.ts` — maps the state to what the threads do (target, pull strength, flow speed)
+- `src/field.ts` — target fields (silhouette or the 99x mark): mask, distance field, edge normals
+- `src/weave.ts` + `src/shaders/` — GPU thread simulation and trail rendering (three.js)
+- `src/debug.ts` — debug overlay (video, mask, landmarks)
 - `src/config.ts` — tunable parameters
 - `src/main.ts` — wiring, GUI, hotkeys, loops

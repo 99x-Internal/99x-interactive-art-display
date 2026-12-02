@@ -1,4 +1,4 @@
-// Debug view: camera image, silhouette mask and pose landmarks drawn on a 2D canvas.
+// Debug overlay: camera image, silhouette mask and pose landmarks drawn on a transparent 2D canvas above the threads.
 
 import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { config } from './config';
@@ -32,6 +32,10 @@ export class DebugView {
     this.ctx = canvas.getContext('2d')!;
   }
 
+  clear() {
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
   draw(video: HTMLVideoElement, features: Features, state: State) {
     const { canvas, ctx } = this;
     const dpr = window.devicePixelRatio || 1;
@@ -42,8 +46,7 @@ export class DebugView {
       canvas.height = ch;
     }
 
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, cw, ch);
+    ctx.clearRect(0, 0, cw, ch);
     if (!video.videoWidth) return;
 
     const rect = coverRect(video.videoWidth, video.videoHeight, cw, ch);

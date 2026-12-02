@@ -7,10 +7,43 @@ export const config = {
   // Vision
   visionFps: 24,
 
-  // Debug view
-  showVideo: true,
-  showMask: true,
+  // Debug overlay (shown with the HUD)
+  showVideo: false,
+  showMask: false,
   showLandmarks: true,
+
+  // Threads
+  /** Simulation texture size; particle count is its square. */
+  particleTextureSize: 256,
+  /** Caps render resolution on high-DPI screens. */
+  maxPixelRatio: 2,
+  flowSpeed: 0.05,
+  flowScale: 1.6,
+  flowEvolve: 0.08,
+  /** Speed at which threads are pulled toward the target. */
+  pull: 0.6,
+  /** Distance (in field widths) beyond which the pull fades to 20%. */
+  reach: 0.3,
+  /** How much of a thread's outward velocity the silhouette edge cancels (0 = none, 1 = solid wall). */
+  edge: 0.9,
+  /** Flow multiplier inside the silhouette. */
+  insideFlow: 1,
+  /** Fraction of respawning threads placed directly inside the target while attracted. */
+  spawnInside: 0.5,
+  /** How quickly velocity follows the forces, per second. */
+  response: 3,
+  lifeMin: 4,
+  lifeMax: 10,
+  /** How long trails take to fade (seconds, e-folding time). */
+  trailSeconds: 0.5,
+  threadAlpha: 0.08,
+  /** Brightness multiplier for threads inside the silhouette. */
+  bodyBoost: 1.4,
+  exposure: 1.4,
+
+  // Attract mode
+  gatherEverySec: 24,
+  gatherForSec: 9,
 
   // State machine
   /** Shoulder width (as a fraction of frame height) above which a person counts as close. */

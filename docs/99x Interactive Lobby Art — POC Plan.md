@@ -1,6 +1,6 @@
 # 99x Interactive Lobby Art — POC Plan
 
-Dec 1, 2026 · @Kalana
+Dec 1, 2026 · @Kalana · Updated Dec 2, 2026 (phases 1 and 2 built, see [Progress](#progress))
 
 The POC is a web page that turns a laptop webcam and a screen into a lobby art piece. It's modelled on Intel's Wonderwall and Uber's The Stream, but made personal to 99x.
 
@@ -66,8 +66,10 @@ webcam (getUserMedia)
   → features: mask texture, keypoints, hand positions,
               distance (from shoulder width), people count, clothing palette
   → state machine (attract → notice → mirror → play → portrait → exit)
+  → choreography: state → target field, pull strength, flow speed (eased)
   → renderer @ 60 fps (WebGL): GPU particles in a curl-noise flow field,
-      attracted to the mask, drawn into a fading feedback buffer = thread trails
+      pulled into a target field (silhouette or 99x mark),
+      drawn into a fading feedback buffer = thread trails
   → tapestry store (abstract strand data only: colours, energy, timestamp)
 ```
 
@@ -94,9 +96,60 @@ The same web code can run on a mini PC with a dedicated GPU, a wide-angle or dep
 
 ## Build phases
 
-1. **Skeleton:** camera, segmentation and pose, a debug overlay with landmarks, FPS and current state, plus fullscreen and the video-file input mode.
-2. **Hero visual:** the thread particle system shaped by the silhouette mask, with the attract-mode drift.
+1. ✅ **Skeleton:** camera, segmentation and pose, a debug overlay with landmarks, FPS and current state, plus fullscreen and the video-file input mode.
+2. ✅ **Hero visual:** the thread particle system shaped by the silhouette mask, with the attract-mode drift.
 3. **Interaction:** the state machine, hand and gesture effects, words blooming from `content.json`, and the clothing palette.
 4. **Polish:** the tapestry and visitor counter, transitions, ambient audio, one theme pack, and a 2-minute demo script.
 
 Phase 1 plus a rough version of phase 2 is already enough to show the idea to stakeholders.
+
+## Progress
+
+### Phase 1: skeleton (done)
+
+- Webcam input with a camera picker, so a USB webcam can be chosen. Video-file input works by pressing V, dropping a file on the page, or opening `?video=<url>`.
+- On-device MediaPipe selfie segmentation and pose for up to 4 people. The models and wasm are served locally (`npm install` fetches them), so the demo works offline.
+- Motion energy is measured only inside the silhouette, so background movement doesn't count as the visitor moving.
+- Distance is estimated from shoulder width as a fraction of frame height. The close threshold is tunable; about 0.2 corresponds to roughly 1.5 m from a laptop camera.
+- The state machine implements attract, notice, mirror, play, portrait and exit, with hysteresis and timings. Each exit adds one to a visitor counter, ready for the tapestry.
+- **Play is triggered by a wrist raised above the nose**, using the pose model. The dedicated hand model is still planned for phase 3.
+- Debug tools:
+  - D shows the HUD, FPS meter and overlay.
+  - G opens the lil-gui tuning panel, and its values are saved in the browser.
+  - F is fullscreen and M mirrors the image.
+
+### Phase 2: hero visual (done)
+
+- **Threads:** GPU particles (65k by default, adjustable from 16k to 1M) move through a curl-noise flow. Each frame they draw short segments into a buffer that fades, which leaves the trails. The page opens showing only the art.
+- **Target field:** the silhouette or the 99x mark is turned into one small texture that holds three things:
+  - the mask itself
+  - a distance field that pulls each thread toward the nearest point of the shape
+  - edge normals for containment
+- **The edge is a wall, not a push.** Earlier versions pushed threads inward across a blurred band. That squeezed narrow shapes (torsos, legs, letter strokes) into single lines, and particle read-backs confirmed it. The fix is to cancel outward velocity only at the moment a thread is about to leave the shape.
+- **Filling the figure:** while threads are being pulled into a shape, half of the threads that reach the end of their life are reborn directly inside it. The figure therefore fills evenly instead of only from the hands and head.
+- **Choreography** (`src/choreography.ts`) sets how strongly threads are pulled to the target and how fast they flow in each state:
+
+  | State | Pull to target | Flow speed |
+  | --- | --- | --- |
+  | Attract | None (free drift) | Normal |
+  | Notice | Gentle (0.25), threads lean toward the visitor | Normal |
+  | Mirror | Full | Normal |
+  | Play | Full | Faster (1.6×) |
+  | Portrait | Full | Slowed (0.35×), settles |
+  | Exit | Released | Faster (1.4×) |
+
+  - Changes ease in and out between states.
+  - Attract mode gathers the threads into the 99x mark for about 9 s out of every 24 s.
+  - The threads are released before they switch between the mark and a person, so they never snap from one shape to the other.
+
+### Not yet verified
+
+- Testing so far used a still photo in headless Chrome with software rendering. Real webcam movement, the play state and performance on the demo laptop still need a live check.
+- The defaults (close threshold, motion threshold, particle count and thread look) need tuning on site, using the panel.
+
+### Next: phase 3
+
+- Hand tracking with HandLandmarker: hands pull threads aside, and a wave sends out sparks.
+- Words from `content.json` bloom when both hands are raised.
+- The thread palette comes from clothing colours. The thread renderer already takes its colours as uniforms, so the palette can be swapped in.
+- Time of day changes the mood.

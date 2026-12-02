@@ -1,12 +1,16 @@
 import GUI from 'lil-gui';
 import Stats from 'stats.js';
+import { Choreography, type Scene } from './choreography';
 import { config, defaults, loadConfig, saveConfig } from './config';
 import { DebugView, stateColor } from './debug';
+import { Field, createMarkField } from './field';
 import { VideoSource } from './source';
 import { StateMachine } from './state';
 import { Vision, emptyFeatures, type Features } from './vision';
+import { Weave } from './weave';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#debug')!;
+const weaveCanvas = document.querySelector<HTMLCanvasElement>('#weave')!;
+const debugCanvas = document.querySelector<HTMLCanvasElement>('#debug')!;
 const hud = document.querySelector<HTMLDivElement>('#hud')!;
 const message = document.querySelector<HTMLDivElement>('#message')!;
 const fileInput = document.querySelector<HTMLInputElement>('#file-input')!;
@@ -14,8 +18,19 @@ const fileInput = document.querySelector<HTMLInputElement>('#file-input')!;
 loadConfig();
 
 const source = new VideoSource();
-const debugView = new DebugView(canvas);
+const debugView = new DebugView(debugCanvas);
 const machine = new StateMachine();
+const choreography = new Choreography();
+const personField = new Field(192, 192);
+let markField: Field | null = null;
+let scene: Scene | null = null;
+let weave: Weave | null = null;
+try {
+  weave = new Weave(weaveCanvas);
+} catch (err) {
+  console.error(err);
+  message.textContent = 'WebGL threads unavailable on this machine.\nShowing the debug view only.';
+}
 let features: Features = emptyFeatures();
 let vision: Vision | null = null;
 let visionFps = 0;
@@ -43,7 +58,34 @@ sourceFolder.add(config, 'mirror').name('Mirror (M)');
 const visionFolder = gui.addFolder('Vision');
 visionFolder.add(config, 'visionFps', 5, 60, 1).name('Target FPS');
 
-const debugFolder = gui.addFolder('Debug view');
+const threadsFolder = gui.addFolder('Threads');
+const particleOptions = { '16k': 128, '65k': 256, '147k': 384, '262k': 512, '1M': 1024 };
+threadsFolder
+  .add(config, 'particleTextureSize', particleOptions)
+  .name('Particles')
+  .onChange((size: number) => weave?.setParticleTextureSize(size));
+threadsFolder.add(config, 'flowSpeed', 0, 0.3, 0.005).name('Flow speed');
+threadsFolder.add(config, 'flowScale', 0.2, 6, 0.1).name('Flow scale');
+threadsFolder.add(config, 'flowEvolve', 0, 0.5, 0.01).name('Flow evolve');
+threadsFolder.add(config, 'pull', 0, 2, 0.05).name('Pull to target');
+threadsFolder.add(config, 'reach', 0.02, 1, 0.01).name('Pull reach');
+threadsFolder.add(config, 'edge', 0, 1, 0.05).name('Edge hold');
+threadsFolder.add(config, 'insideFlow', 0, 2, 0.05).name('Flow inside body');
+threadsFolder.add(config, 'spawnInside', 0, 1, 0.05).name('Spawn inside body');
+threadsFolder.add(config, 'response', 0.2, 10, 0.1).name('Response');
+threadsFolder.add(config, 'lifeMin', 0.5, 20, 0.5).name('Life min (s)');
+threadsFolder.add(config, 'lifeMax', 0.5, 30, 0.5).name('Life max (s)');
+threadsFolder.add(config, 'trailSeconds', 0.05, 3, 0.05).name('Trail length (s)');
+threadsFolder.add(config, 'threadAlpha', 0.005, 0.5, 0.005).name('Thread brightness');
+threadsFolder.add(config, 'bodyBoost', 1, 8, 0.1).name('Body brightness');
+threadsFolder.add(config, 'exposure', 0.2, 5, 0.1).name('Exposure');
+threadsFolder.add(config, 'maxPixelRatio', 0.5, 3, 0.25).name('Max pixel ratio');
+
+const attractFolder = gui.addFolder('Attract mode');
+attractFolder.add(config, 'gatherEverySec', 5, 120, 1).name('99x mark every (s)');
+attractFolder.add(config, 'gatherForSec', 1, 60, 1).name('99x mark for (s)');
+
+const debugFolder = gui.addFolder('Debug overlay');
 debugFolder.add(config, 'showVideo').name('Video');
 debugFolder.add(config, 'showMask').name('Mask');
 debugFolder.add(config, 'showLandmarks').name('Landmarks');
@@ -56,14 +98,24 @@ stateFolder.add(config, 'exitDurationMs', 500, 10000, 100).name('Exit duration (
 stateFolder.add(config, 'stillMotion', 0, 0.05, 0.001).name('Still below motion');
 stateFolder.add(config, 'portraitStillMs', 500, 10000, 100).name('Portrait after (ms)');
 
-gui.add({ reset: () => { Object.assign(config, defaults); gui.controllersRecursive().forEach((c) => c.updateDisplay()); saveConfig(); } }, 'reset').name('Reset to defaults');
+function resetConfig() {
+  const particlesChanged = config.particleTextureSize !== defaults.particleTextureSize;
+  Object.assign(config, defaults);
+  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  if (particlesChanged) weave?.setParticleTextureSize(config.particleTextureSize);
+  saveConfig();
+}
+gui.add({ reset: resetConfig }, 'reset').name('Reset to defaults');
 gui.onFinishChange(saveConfig);
 
 function setDebugVisible(visible: boolean) {
   hud.hidden = !visible;
   stats.dom.style.display = visible ? '' : 'none';
+  if (!visible) debugView.clear();
 }
-setDebugVisible(true);
+// Start clean: the art only. D shows the HUD and overlay, G the tuning panel.
+setDebugVisible(false);
+gui.hide();
 
 async function refreshCameraList() {
   const cameras = await VideoSource.listCameras();
@@ -172,6 +224,7 @@ function startVisionLoop(v: Vision) {
       try {
         features = v.process(video, now);
         machine.update(features, now);
+        if (features.mask) personField.setMask(features.mask.data, features.mask.width, features.mask.height);
       } catch (err) {
         console.error('vision frame failed', err);
       }
@@ -190,14 +243,42 @@ function startVisionLoop(v: Vision) {
   schedule();
 }
 
+let lastFrame = performance.now();
+
 function render() {
   stats.begin();
+  const now = performance.now();
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+
   // Keep exit → attract timing moving even when no new frames arrive (e.g. paused video).
-  if (!source.ready) machine.update(emptyFeatures(), performance.now());
-  debugView.draw(source.video, features, machine.state);
-  if (!hud.hidden) updateHud();
+  if (!source.ready) machine.update(emptyFeatures(), now);
+
+  if (weave) {
+    scene = choreography.update(machine.state, machine.enteredAt, now, dt);
+    const { clientWidth: w, clientHeight: h } = weaveCanvas;
+    const video = source.video;
+    if (video.videoWidth) personField.fitVideo(video.videoWidth, video.videoHeight, w, h, config.mirror);
+    const field = scene.field === 'mark' ? markFieldFor(w / h) : personField;
+    weave.render(dt, { field, attract: scene.attract, flow: scene.flow });
+  }
+
+  if (!hud.hidden) {
+    debugView.draw(source.video, features, machine.state);
+    updateHud();
+  }
   stats.end();
   requestAnimationFrame(render);
+}
+
+/** The 99x mark field, rebuilt when the screen's aspect ratio changes. */
+function markFieldFor(aspect: number) {
+  const current = markField ? markField.width / markField.height : 0;
+  if (!markField || Math.abs(current - aspect) / aspect > 0.02) {
+    markField?.dispose();
+    markField = createMarkField(aspect);
+  }
+  return markField;
 }
 
 function updateHud() {
@@ -210,6 +291,8 @@ function updateHud() {
     `shoulders  ${features.shoulderWidth.toFixed(3)}  (close ≥ ${config.closeShoulderWidth.toFixed(2)})\n` +
     `motion     ${features.motionEnergy.toFixed(4)}  (still < ${config.stillMotion.toFixed(3)})\n` +
     `hands up   ${features.handsRaised ? 'yes' : 'no'}\n` +
+    `threads    ${scene ? `${scene.field} · attract ${scene.attract.toFixed(2)} · flow ${scene.flow.toFixed(2)}` : 'off'}` +
+    `${weave ? ` · ${(weave.particleCount / 1000).toFixed(0)}k` : ''}\n` +
     `visitors   ${machine.visitors}\n` +
     `vision     ${visionFps.toFixed(1)} fps${vision ? '' : ' (loading)'}\n` +
     `source     ${escapeHtml(source.kind ?? 'none')}: ${escapeHtml(source.label)}\n` +
