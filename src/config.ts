@@ -69,10 +69,13 @@ export const config = {
   /** 'auto' (by date), 'none', or a theme id from content.json. */
   theme: 'auto',
   captions: true,
+  /** Gesture hints shown to a close visitor, each until they've done it. */
+  waveHint: true,
+  bloomHint: false,
   tapestry: true,
 
   // Audio
-  audio: true,
+  audio: false,
   volume: 0.5,
 
   // State machine

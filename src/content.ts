@@ -6,8 +6,9 @@ import type { Rgb } from './vision';
 export interface Captions {
   /** Shown while someone is far away. */
   notice: string;
-  /** Cycled while someone is close, until they've made a word bloom. */
-  hints: string[];
+  /** Hints shown while someone is close, each until they've done that gesture. Toggled in the tuning panel. */
+  waveHint: string;
+  bloomHint: string;
   /** Shown as a visitor leaves. `{n}` is today's count. */
   exit: string;
   /** Shown under today's count in attract mode. */
@@ -42,7 +43,8 @@ export const FALLBACK_CONTENT: Content = {
   values: ['Support', 'Own', 'Learn', 'Initiate', 'Discern'],
   captions: {
     notice: 'Step closer',
-    hints: ['Wave hello', 'Raise both hands'],
+    waveHint: 'Wave hello',
+    bloomHint: 'Raise both hands',
     exit: 'Woven in · {n} today',
     count: 'people woven in today',
     countOne: 'person woven in today',
@@ -63,7 +65,8 @@ export async function loadContent(): Promise<Content> {
       values: values.length ? values : fallback.values,
       captions: {
         notice: text(c.notice) ?? fallback.captions.notice,
-        hints: Array.isArray(c.hints) ? words(c.hints) : fallback.captions.hints,
+        waveHint: text(c.waveHint) ?? fallback.captions.waveHint,
+        bloomHint: text(c.bloomHint) ?? fallback.captions.bloomHint,
         exit: text(c.exit) ?? fallback.captions.exit,
         count: text(c.count) ?? fallback.captions.count,
         countOne: text(c.countOne) ?? fallback.captions.countOne,

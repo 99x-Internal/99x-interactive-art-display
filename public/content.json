@@ -4,7 +4,8 @@
   "values": ["Support", "Own", "Learn", "Initiate", "Discern"],
   "captions": {
     "notice": "Step closer",
-    "hints": ["Wave hello", "Raise both hands"],
+    "waveHint": "Wave hello",
+    "bloomHint": "Raise both hands",
     "exit": "Woven in · {n} today",
     "count": "people woven in today",
     "countOne": "person woven in today"

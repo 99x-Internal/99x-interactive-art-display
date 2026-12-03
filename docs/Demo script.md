@@ -13,7 +13,7 @@ A walkthrough for showing the POC to stakeholders. One person presents and anoth
   ```
 
   The hosted copy (https://99x-internal.github.io/99x-interactive-art-display/) also works if the network is reliable. It needs one click on the page before sound will play.
-- [ ] Press **G** → Source → Camera and pick the USB webcam. Press **G** again to hide the panel.
+- [ ] Press **G** → Source → Camera and pick the USB webcam. Sound is off by default: switch on **Audio → Sound** if you want it. Optionally switch on **Content & theme → Hint: raise both hands** so visitors find the word bloom on their own. Press **G** again to hide the panel.
 - [ ] Press **D** and walk toward the screen. The state should change from NOTICE to MIRROR at about 1.5 m. If it doesn't, adjust **State machine → Close shoulder width**. Press **D** again to hide it.
 - [ ] Check the lighting: the visitor should be evenly lit from the front, not backlit by a window.
 - [ ] Optional: open **G → Tapestry → Add test strand** a dozen times so the tapestry and count aren't empty, then pick a theme for the finale (see beat 6). Use **Clear tapestry** to reset afterwards.
@@ -36,7 +36,7 @@ A walkthrough for showing the POC to stakeholders. One person presents and anoth
 - **Camera fails or the lighting is bad:** press **V** (or drop the backup recording on the page) and narrate over the recording.
 - **Gestures don't trigger:** press **G** → Hands & gestures → **Test sparks** / **Test word bloom** to show the effects.
 - **It stays in NOTICE when someone is close:** lower **Close shoulder width** in the panel.
-- **No sound:** click anywhere on the page or press **A**. Check the volume in **G → Audio**.
+- **No sound:** sound is off by default. Press **A** to turn it on, then click anywhere on the page if it still doesn't start. Check the volume in **G → Audio**.
 - **Slow (below ~30 fps; press D to see the FPS meter):** in the panel, lower **Threads → Particles** to 16k and **Vision → Target FPS** to 15.
 
 ## Optional finale: theme packs

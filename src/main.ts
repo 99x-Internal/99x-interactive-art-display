@@ -122,6 +122,8 @@ const contentFolder = gui.addFolder('Content & theme');
 const themeOptions: Record<string, string> = { 'Auto (by date)': 'auto', None: 'none' };
 const themeCtrl = contentFolder.add(config, 'theme', themeOptions).name('Theme');
 contentFolder.add(config, 'captions').name('Captions');
+contentFolder.add(config, 'waveHint').name('Hint: wave');
+contentFolder.add(config, 'bloomHint').name('Hint: raise both hands');
 
 const tapestryFolder = gui.addFolder('Tapestry');
 tapestryFolder.add(config, 'tapestry').name('Show tapestry');
@@ -311,6 +313,7 @@ function handleGesture(event: GestureEvent | { type: 'wave'; hand: null }, now: 
     const [x, y] = event.hand ? mapping.toWorld(event.hand.x, event.hand.y) : [mapping.aspect / 2, 0.5];
     weave?.sparks(x, y);
     ambient.sparks();
+    if (visit) visit.waved = true;
     lastGesture = 'wave → sparks';
   } else if (force || CLOSE.has(machine.state)) {
     const values = currentValues();
@@ -335,6 +338,7 @@ interface Visit {
   samples: number;
   /** Where they stood, 0..1 across the screen: their strand weaves out from there. */
   x: number;
+  waved: boolean;
   bloomed: boolean;
 }
 let visit: Visit | null = null;
@@ -344,7 +348,7 @@ let wovenAt = -Infinity;
 /** Follow each visitor from arrival to exit, then weave their strand into the tapestry. */
 function trackVisit(now: number) {
   if (ENGAGED.has(machine.state)) {
-    visit ??= { start: now, energySum: 0, samples: 0, x: 0.5, bloomed: false };
+    visit ??= { start: now, energySum: 0, samples: 0, x: 0.5, waved: false, bloomed: false };
     visit.energySum += Math.min(1, features.motionEnergy / ENERGY_FULL);
     visit.samples++;
     visit.x = personScreenX() ?? visit.x;
@@ -444,10 +448,13 @@ function captionFor(now: number): string {
       return inState > 1500 ? c.notice : '';
     case 'mirror':
     case 'play': {
-      // Gentle hints until they've found the word bloom.
-      if (!visit || visit.bloomed || choreography.blooming || !c.hints.length) return '';
+      // Gentle hints, each until they've done that gesture.
+      if (!visit || choreography.blooming) return '';
+      const hints: string[] = [];
+      if (config.waveHint && !visit.waved) hints.push(c.waveHint);
+      if (config.bloomHint && !visit.bloomed) hints.push(c.bloomHint);
       const since = now - visit.start;
-      return since > 4000 ? c.hints[Math.floor((since - 4000) / 6000) % c.hints.length] : '';
+      return hints.length && since > 4000 ? hints[Math.floor((since - 4000) / 6000) % hints.length] : '';
     }
     case 'exit':
       return c.exit.replace('{n}', String(tapestry.count));

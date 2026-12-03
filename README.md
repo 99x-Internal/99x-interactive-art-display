@@ -55,13 +55,13 @@ To use a recording instead of the webcam, press **V**, drop a video file on the 
 - **Stand still for about 3 s:** the figure settles.
 - **Colours:** threads take colour from your clothing; with nobody there, the palette follows the time of day.
 - **Walk away:** your threads flow down into the **tapestry** along the bottom of the screen, and your strand (your colours; calm or energetic depending on how you moved) weaves in. The tapestry grows through the day and starts fresh each morning.
-- **Nobody there:** the threads drift, then take turns gathering into the 99x mark, today's visitor count, and the theme greeting (if a theme is on). Short captions guide visitors ("Step closer", "Raise both hands").
+- **Nobody there:** the threads drift, then take turns gathering into the 99x mark, today's visitor count, and the theme greeting (if a theme is on). Short captions guide visitors ("Step closer", "Wave hello"). The "Raise both hands" hint is off by default; switch it on in the panel (G → Content & theme).
 
 The tuning panel (G) has **Test sparks** and **Test word bloom** (Hands & gestures) and **Add test strand** / **Clear tapestry** (Tapestry) for trying things without a camera.
 
 ### Sound
 
-A generative ambient pad that swells when someone's there and brightens as they move, with chimes for sparks, word blooms and new strands. Toggle with **A**; volume in the panel. Browsers only start sound after a click or key press, so kiosk Chrome should be started with `--autoplay-policy=no-user-gesture-required` (see [Demo setup](#demo-setup)).
+A generative ambient pad that swells when someone's there and brightens as they move, with chimes for sparks, word blooms and new strands. **Off by default**: turn it on with **A** or in the panel (G → Audio), which also has the volume. Browsers only start sound after a click or key press, so kiosk Chrome should be started with `--autoplay-policy=no-user-gesture-required` (see [Demo setup](#demo-setup)).
 
 ## Content
 
@@ -69,7 +69,7 @@ Edit `public/content.json` to change the words without touching code:
 
 - `mark`: the text the threads gather into when idle.
 - `values`: the words that bloom (shown in order, looping). Currently Support, Own, Learn, Initiate and Discern.
-- `captions`: the guiding captions. `{n}` in `exit` is today's count.
+- `captions`: the guiding captions. `{n}` in `exit` is today's count. `waveHint` and `bloomHint` are shown to a close visitor until they've done that gesture; each can be switched on or off in the panel.
 - `themes`: theme packs. Each has an `id`, a date range (`from`/`to` as `MM-DD`, may wrap over new year), a `greeting` the threads gather into, a `caption`, a `background` and a 3-colour `palette`, and optionally its own `values`. Included: **Avurudu** (Apr 10–16) and **Year end** (Dec 20–Jan 2).
 
 Themes switch on automatically by date. To show one any day, pick it in the panel (G → Content & theme) or open `/?theme=avurudu` (`?theme=none` turns themes off).
