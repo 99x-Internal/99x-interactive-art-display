@@ -61,8 +61,19 @@ export const config = {
   moodHour: -1,
 
   // Attract mode
+  /** Each cycle the threads drift, then gather into the next vignette (mark, today's count, theme greeting). */
   gatherEverySec: 24,
   gatherForSec: 9,
+
+  // Content
+  /** 'auto' (by date), 'none', or a theme id from content.json. */
+  theme: 'auto',
+  captions: true,
+  tapestry: true,
+
+  // Audio
+  audio: true,
+  volume: 0.5,
 
   // State machine
   /** Shoulder width (as a fraction of frame height) above which a person counts as close. */

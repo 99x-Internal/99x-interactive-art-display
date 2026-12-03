@@ -17,6 +17,8 @@ uniform vec4 uHands[MAX_HANDS];
 uniform vec2 uHandVel[MAX_HANDS];
 uniform float uHandSweep;
 uniform float uBurstForce;
+// Downward drift, world units/s (threads flowing into the tapestry as a visitor leaves).
+uniform float uDrift;
 
 void main() {
   vec2 uv = gl_FragCoord.xy / resolution.xy;
@@ -38,7 +40,7 @@ void main() {
   float inside = f.r * uAttract;
   vec2 flow = curlNoise(p.xy * uFlowScale, uTime * uFlowEvolve) * uFlowSpeed * mix(1.0, uInsideFlow, inside);
 
-  vec2 target = flow + uAttract * pull;
+  vec2 target = flow + uAttract * pull - vec2(0.0, uDrift);
 
   // Hands part the threads (push away from the palm) and sweep them along with the hand's motion.
   float handInfluence = 0.0;

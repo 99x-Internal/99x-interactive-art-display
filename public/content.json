@@ -1,5 +1,34 @@
 {
-  "_note": "Edit without touching code. 'mark' is the idle shape, 'values' bloom in order when a visitor raises both hands.",
+  "_note": "Edit without touching code. 'mark' is the idle shape, 'values' bloom in order when a visitor raises both hands. Themes switch on by date (MM-DD, inclusive), or pick one in the tuning panel / with ?theme=<id>.",
   "mark": "99x",
-  "values": ["Support", "Own", "Learn", "Initiate", "Discern"]
+  "values": ["Support", "Own", "Learn", "Initiate", "Discern"],
+  "captions": {
+    "notice": "Step closer",
+    "hints": ["Wave hello", "Raise both hands"],
+    "exit": "Woven in · {n} today",
+    "count": "people woven in today",
+    "countOne": "person woven in today"
+  },
+  "themes": [
+    {
+      "id": "avurudu",
+      "name": "Sinhala & Tamil New Year",
+      "from": "04-10",
+      "to": "04-16",
+      "greeting": "Avurudu",
+      "caption": "Happy Sinhala & Tamil New Year from 99x",
+      "background": "#0c0603",
+      "palette": ["#ffb627", "#ff5e3a", "#7bd15a"]
+    },
+    {
+      "id": "year-end",
+      "name": "Year end",
+      "from": "12-20",
+      "to": "01-02",
+      "greeting": "Thank you",
+      "caption": "For another year of weaving it together",
+      "background": "#03040c",
+      "palette": ["#9ad7ff", "#ffd27a", "#c9b6ff"]
+    }
+  ]
 }

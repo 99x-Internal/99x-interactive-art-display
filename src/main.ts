@@ -1,8 +1,9 @@
 import GUI from 'lil-gui';
 import Stats from 'stats.js';
-import { Choreography, type FieldKey } from './choreography';
+import { Ambient } from './audio';
+import { Choreography, ENERGY_FULL, type FieldKey } from './choreography';
 import { config, defaults, loadConfig, saveConfig } from './config';
-import { loadContent, type Content } from './content';
+import { FALLBACK_CONTENT, activeTheme, loadContent, type Content, type Theme } from './content';
 import { DebugView, stateColor } from './debug';
 import { Field, createTextField } from './field';
 import { Gestures, type GestureEvent } from './gestures';
@@ -10,11 +11,14 @@ import { VideoMapping } from './mapping';
 import { currentHour, lerpRgb, moodAt, vividPalette } from './mood';
 import { VideoSource } from './source';
 import { StateMachine, type State } from './state';
+import { Tapestry } from './tapestry';
 import { Vision, emptyFeatures, type Features, type Rgb } from './vision';
 import { MAX_HANDS, Weave, type HandForce } from './weave';
 
 const weaveCanvas = document.querySelector<HTMLCanvasElement>('#weave')!;
 const debugCanvas = document.querySelector<HTMLCanvasElement>('#debug')!;
+const tapestryCanvas = document.querySelector<HTMLCanvasElement>('#tapestry')!;
+const caption = document.querySelector<HTMLDivElement>('#caption')!;
 const hud = document.querySelector<HTMLDivElement>('#hud')!;
 const message = document.querySelector<HTMLDivElement>('#message')!;
 const fileInput = document.querySelector<HTMLInputElement>('#file-input')!;
@@ -30,7 +34,12 @@ const mapping = new VideoMapping();
 const personField = new Field(192, 192);
 const textFields = new Map<string, Field>();
 let textFieldAspect = 0;
-let content: Content = { mark: '99x', values: [] };
+const tapestry = new Tapestry(tapestryCanvas);
+const ambient = new Ambient();
+let content: Content = FALLBACK_CONTENT;
+/** ?theme=<id|auto|none> overrides the panel setting for this page load. */
+const themeParam = new URLSearchParams(location.search).get('theme');
+let theme: Theme | null = null;
 let wordIndex = 0;
 let lastGesture = '';
 let weave: Weave | null = null;
@@ -106,8 +115,22 @@ colourFolder.add(config, 'clothingPalette').name('From clothing');
 colourFolder.add(config, 'moodHour', -1, 24, 0.25).name('Mood hour (-1 = clock)');
 
 const attractFolder = gui.addFolder('Attract mode');
-attractFolder.add(config, 'gatherEverySec', 5, 120, 1).name('99x mark every (s)');
-attractFolder.add(config, 'gatherForSec', 1, 60, 1).name('99x mark for (s)');
+attractFolder.add(config, 'gatherEverySec', 5, 120, 1).name('Gather every (s)');
+attractFolder.add(config, 'gatherForSec', 1, 60, 1).name('Gather for (s)');
+
+const contentFolder = gui.addFolder('Content & theme');
+const themeOptions: Record<string, string> = { 'Auto (by date)': 'auto', None: 'none' };
+const themeCtrl = contentFolder.add(config, 'theme', themeOptions).name('Theme');
+contentFolder.add(config, 'captions').name('Captions');
+
+const tapestryFolder = gui.addFolder('Tapestry');
+tapestryFolder.add(config, 'tapestry').name('Show tapestry');
+tapestryFolder.add({ add: () => addTestStrand() }, 'add').name('Add test strand');
+tapestryFolder.add({ clear: () => confirm('Clear today’s tapestry?') && tapestry.clear() }, 'clear').name('Clear tapestry');
+
+const audioFolder = gui.addFolder('Audio');
+audioFolder.add(config, 'audio').name('Sound (A)').onChange((on: boolean) => on && ambient.start());
+audioFolder.add(config, 'volume', 0, 1, 0.05).name('Volume');
 
 const debugFolder = gui.addFolder('Debug overlay');
 debugFolder.add(config, 'showVideo').name('Video');
@@ -216,8 +239,19 @@ window.addEventListener('keydown', (e) => {
     case 'w':
       startWebcam(sourceParams.camera || undefined);
       break;
+    case 'a':
+      config.audio = !config.audio;
+      if (config.audio) ambient.start();
+      gui.controllersRecursive().forEach((c) => c.updateDisplay());
+      saveConfig();
+      break;
   }
 });
+
+// Browsers only start sound after a user gesture; kiosk Chrome can skip this with --autoplay-policy=no-user-gesture-required.
+for (const type of ['pointerdown', 'keydown'] as const) {
+  window.addEventListener(type, () => config.audio && ambient.start());
+}
 
 // --- Loops ----------------------------------------------------------------
 
@@ -276,17 +310,155 @@ function handleGesture(event: GestureEvent | { type: 'wave'; hand: null }, now: 
   if (event.type === 'wave') {
     const [x, y] = event.hand ? mapping.toWorld(event.hand.x, event.hand.y) : [mapping.aspect / 2, 0.5];
     weave?.sparks(x, y);
+    ambient.sparks();
     lastGesture = 'wave → sparks';
   } else if (force || CLOSE.has(machine.state)) {
-    if (!content.values.length) return;
-    const word = content.values[wordIndex++ % content.values.length];
+    const values = currentValues();
+    if (!values.length) return;
+    const word = values[wordIndex++ % values.length];
     choreography.bloom(word, now);
+    ambient.bloom();
+    if (visit) visit.bloomed = true;
     lastGesture = `both hands up → "${word}"`;
+  }
+}
+
+function currentValues() {
+  return theme?.values ?? content.values;
+}
+
+// --- Visits and the tapestry -----------------------------------------------
+
+interface Visit {
+  start: number;
+  energySum: number;
+  samples: number;
+  /** Where they stood, 0..1 across the screen: their strand weaves out from there. */
+  x: number;
+  bloomed: boolean;
+}
+let visit: Visit | null = null;
+/** When the last strand was woven in, so the exit caption can linger. */
+let wovenAt = -Infinity;
+
+/** Follow each visitor from arrival to exit, then weave their strand into the tapestry. */
+function trackVisit(now: number) {
+  if (ENGAGED.has(machine.state)) {
+    visit ??= { start: now, energySum: 0, samples: 0, x: 0.5, bloomed: false };
+    visit.energySum += Math.min(1, features.motionEnergy / ENERGY_FULL);
+    visit.samples++;
+    visit.x = personScreenX() ?? visit.x;
+  } else if (visit) {
+    const energy = visit.samples ? visit.energySum / visit.samples : 0;
+    tapestry.add(palette, energy, (now - visit.start) / 1000, visit.x);
+    wovenAt = now;
+    ambient.wovenIn();
+    pruneTextFields();
+    visit = null;
+  }
+}
+
+function addTestStrand() {
+  const p = moodAt(Math.random() * 24).palette;
+  tapestry.add(p, Math.random(), 3 + Math.random() * 40, Math.random());
+  ambient.wovenIn();
+  pruneTextFields();
+}
+
+/** Screen x (0..1) of the nearest person: the midpoint of the widest pair of shoulders. */
+function personScreenX(): number | null {
+  let best: number | null = null;
+  let bestWidth = 0;
+  for (const pose of features.poses) {
+    const [l, r] = [pose[11], pose[12]];
+    if (!l || !r) continue;
+    const width = Math.abs(l.x - r.x);
+    if (width > bestWidth) {
+      bestWidth = width;
+      best = (l.x + r.x) / 2;
+    }
+  }
+  if (best === null || !mapping.aspect) return null;
+  return mapping.toWorld(best, 0.5)[0] / mapping.aspect;
+}
+
+/** Attract mode takes turns between the mark, today's count and the theme greeting. */
+function updateVignettes() {
+  const vignettes: FieldKey[] = ['mark'];
+  if (tapestry.count > 0) vignettes.push(countKey());
+  if (theme?.greeting) vignettes.push(`text:${theme.greeting}`);
+  choreography.vignettes = vignettes;
+}
+
+function countKey(): FieldKey {
+  return `text:${tapestry.count}`;
+}
+
+/** Drop cached text fields nothing uses any more (old counts), so they don't pile up through the day. */
+function pruneTextFields() {
+  const keep = new Set<string>([choreography.scene.from, choreography.scene.to, countKey()]);
+  if (theme?.greeting) keep.add(`text:${theme.greeting}`);
+  for (const [key, field] of textFields) {
+    if (key.startsWith('text:') && /^\d+$/.test(key.slice(5)) && !keep.has(key)) {
+      field.dispose();
+      textFields.delete(key);
+    }
+  }
+}
+
+// --- Captions -------------------------------------------------------------
+
+const EXIT_CAPTION_MS = 5000;
+let captionText = '';
+let captionTimer = 0;
+
+/** Cross-fade the caption: fade the old one out, then the new one in. */
+function setCaption(text: string) {
+  if (text === captionText) return;
+  captionText = text;
+  clearTimeout(captionTimer);
+  caption.classList.remove('show');
+  captionTimer = window.setTimeout(
+    () => {
+      caption.textContent = text;
+      if (text) caption.classList.add('show');
+    },
+    caption.classList.contains('was-shown') ? 700 : 0,
+  );
+  caption.classList.toggle('was-shown', text !== '');
+}
+
+function captionFor(now: number): string {
+  if (!config.captions) return '';
+  const c = content.captions;
+  const inState = now - machine.enteredAt;
+  switch (machine.state) {
+    case 'attract': {
+      if (now - wovenAt < EXIT_CAPTION_MS) return c.exit.replace('{n}', String(tapestry.count));
+      const g = choreography.gathering;
+      if (g && g === countKey()) return tapestry.count === 1 ? c.countOne : c.count;
+      if (g && theme?.greeting && g === `text:${theme.greeting}`) return theme.caption;
+      return '';
+    }
+    case 'notice':
+      return inState > 1500 ? c.notice : '';
+    case 'mirror':
+    case 'play': {
+      // Gentle hints until they've found the word bloom.
+      if (!visit || visit.bloomed || choreography.blooming || !c.hints.length) return '';
+      const since = now - visit.start;
+      return since > 4000 ? c.hints[Math.floor((since - 4000) / 6000) % c.hints.length] : '';
+    }
+    case 'exit':
+      return c.exit.replace('{n}', String(tapestry.count));
+    default:
+      return '';
   }
 }
 
 let lastFrame = performance.now();
 const palette: [Rgb, Rgb, Rgb] = [...moodAt(12).palette];
+let background: Rgb = moodAt(currentHour()).background;
 const smoothedHands = new Map<number, { x: number; y: number }>();
 
 function render() {
@@ -297,6 +469,9 @@ function render() {
 
   // Keep exit → attract timing moving even when no new frames arrive (e.g. paused video).
   if (!source.ready) machine.update(emptyFeatures(), now);
+  trackVisit(now);
+  theme = activeTheme(content, themeParam ?? config.theme);
+  updateVignettes();
 
   if (weave) {
     const { clientWidth: w, clientHeight: h } = weaveCanvas;
@@ -307,7 +482,8 @@ function render() {
     }
     const scene = choreography.update(machine.state, machine.enteredAt, now, dt, features.motionEnergy);
     const mood = moodAt(config.moodHour >= 0 ? config.moodHour : currentHour());
-    updatePalette(mood.palette, dt);
+    updatePalette(theme?.palette ?? mood.palette, dt);
+    background = lerpRgb(background, theme?.background ?? mood.background, 1 - Math.exp(-1.5 * dt));
 
     weave.render(dt, {
       fieldA: fieldFor(scene.from, w / h),
@@ -316,11 +492,22 @@ function render() {
       attract: scene.attract,
       flow: scene.flow,
       sparkle: scene.sparkle,
+      drift: scene.drift,
       hands: handForces(dt),
       palette,
-      background: mood.background,
+      background,
     });
   }
+
+  // The tapestry is the star when nobody's there; it steps back while someone is in front of the screen.
+  tapestry.draw(dt, ENGAGED.has(machine.state) ? 0.35 : 1, config.tapestry);
+  setCaption(captionFor(now));
+  ambient.update({
+    presence: CLOSE.has(machine.state) ? 1 : machine.state === 'notice' ? 0.5 : machine.state === 'exit' ? 0.3 : 0,
+    energy: CLOSE.has(machine.state) ? Math.min(1, features.motionEnergy / ENERGY_FULL) : 0,
+    volume: config.volume,
+    enabled: config.audio,
+  });
 
   if (!hud.hidden) {
     debugView.draw(source.video, features, machine.state);
@@ -333,10 +520,10 @@ function render() {
 /** Ease the thread colours toward the visitor's clothing palette while they're engaged, else the time-of-day mood. */
 function updatePalette(moodPalette: [Rgb, Rgb, Rgb], dt: number) {
   let target = moodPalette;
-  if (ENGAGED.has(machine.state) && config.clothingPalette && features.palette) {
+  if (machine.state === 'exit' || (ENGAGED.has(machine.state) && features.peopleCount === 0)) {
+    return; // the leaving (or briefly unseen) visitor keeps their colours, and their strand gets them
+  } else if (ENGAGED.has(machine.state) && config.clothingPalette && features.palette) {
     target = vividPalette(features.palette, moodPalette);
-  } else if (machine.state === 'exit') {
-    return; // the leaving visitor's strand keeps their colours
   }
   const k = 1 - Math.exp(-1.5 * dt);
   for (let i = 0; i < 3; i++) palette[i] = lerpRgb(palette[i], target[i], k);
@@ -371,7 +558,7 @@ function fieldFor(key: FieldKey, aspect: number): Field {
   }
   let field = textFields.get(key);
   if (!field) {
-    field = createTextField(aspect, key === 'mark' ? content.mark : key.slice('word:'.length));
+    field = createTextField(aspect, key === 'mark' ? content.mark : key.slice('text:'.length));
     textFields.set(key, field);
   }
   return field;
@@ -396,10 +583,11 @@ function updateHud() {
     `threads    ${weave ? threadsSummary() : 'off'}\n` +
     `colours    ${palette.map(swatch).join(' ')}  ${features.palette && config.clothingPalette ? 'clothing' : 'mood'}` +
     ` · hour ${(config.moodHour >= 0 ? config.moodHour : currentHour()).toFixed(1)}\n` +
-    `visitors   ${machine.visitors}\n` +
+    `tapestry   ${tapestry.count} today · theme ${escapeHtml(theme?.id ?? 'none')}` +
+    ` · sound ${config.audio ? (ambient.running ? 'on' : 'waiting for a click/key') : 'off'}\n` +
     `vision     ${visionFps.toFixed(1)} fps${vision ? '' : ' (loading)'}\n` +
     `source     ${escapeHtml(source.kind ?? 'none')}: ${escapeHtml(source.label)}\n` +
-    `keys       F fullscreen · D debug · G tuning · M mirror · V video · W webcam`;
+    `keys       F fullscreen · D debug · G tuning · M mirror · V video · W webcam · A sound`;
 }
 
 function threadsSummary() {
@@ -418,13 +606,19 @@ function escapeHtml(s: string) {
 // --- Boot -----------------------------------------------------------------
 
 async function boot() {
-  requestAnimationFrame(render);
+  requestAnimationFrame(() => {
+    render();
+    document.body.classList.add('ready'); // fade the art in
+  });
   message.textContent = 'Loading vision models…';
+  if (config.audio) ambient.start();
 
   loadContent().then((c) => {
     content = c;
     textFields.forEach((f) => f.dispose());
     textFields.clear();
+    for (const t of c.themes) themeOptions[t.name] = t.id;
+    themeCtrl.options(themeOptions);
   });
 
   const videoParam = new URLSearchParams(location.search).get('video');

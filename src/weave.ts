@@ -55,6 +55,8 @@ export interface WeaveFrame {
   flow: number;
   /** 0..1 flicker from energetic movement. */
   sparkle: number;
+  /** Downward drift, world units/s. */
+  drift: number;
   hands: HandForce[];
   palette: [Rgb, Rgb, Rgb];
   background: Rgb;
@@ -168,6 +170,7 @@ export class Weave {
       uHandVel: { value: this.handVel },
       uHandSweep: { value: 0 },
       uBurstForce: { value: 0 },
+      uDrift: { value: 0 },
     });
 
     const error = gpu.init();
@@ -269,6 +272,7 @@ export class Weave {
       uResponse: config.response,
       uHandSweep: config.handSweep,
       uBurstForce: config.sparkForce,
+      uDrift: frame.drift,
     });
     this.gpu.compute();
 

@@ -13,8 +13,6 @@ const CLOSE_HYSTERESIS = 0.85;
 export class StateMachine {
   state: State = 'attract';
   enteredAt = 0;
-  /** People who engaged and then left. Becomes the tapestry counter in phase 4. */
-  visitors = 0;
 
   private firstSeenAt: number | null = null;
   private lastSeenAt = -Infinity;
@@ -33,7 +31,6 @@ export class StateMachine {
     if (!present) {
       this.stillSince = null;
       if (ENGAGED.has(this.state)) {
-        this.visitors++;
         this.go('exit', now);
       } else if (this.state === 'exit' && now - this.enteredAt >= config.exitDurationMs) {
         this.go('attract', now);

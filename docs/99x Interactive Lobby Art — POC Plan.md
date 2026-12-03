@@ -1,6 +1,6 @@
 # 99x Interactive Lobby Art — POC Plan
 
-Dec 1, 2026 · @Kalana · Updated Dec 3, 2026 (phases 1–3 built, see [Progress](#progress))
+Dec 1, 2026 · @Kalana · Updated Dec 3, 2026 (all four phases built, see [Progress](#progress) and the [demo script](Demo%20script.md))
 
 The POC is a web page that turns a laptop webcam and a screen into a lobby art piece. It's modelled on Intel's Wonderwall and Uber's The Stream, but made personal to 99x.
 
@@ -71,7 +71,9 @@ webcam (getUserMedia)
   → renderer @ 60 fps (WebGL): GPU particles in a curl-noise flow field,
       pulled into a target field (silhouette or 99x mark),
       drawn into a fading feedback buffer = thread trails
-  → tapestry store (abstract strand data only: colours, energy, timestamp)
+  → tapestry store (abstract strand data only: colours, energy, time spent, timestamp; on this device, today only)
+      drawn as a woven band (2D canvas, screen-blended over the threads)
+  → captions, ambient audio (Web Audio), theme packs (content.json)
 ```
 
 ### Stack
@@ -100,7 +102,7 @@ The same web code can run on a mini PC with a dedicated GPU, a wide-angle or dep
 1. ✅ **Skeleton:** camera, segmentation and pose, a debug overlay with landmarks, FPS and current state, plus fullscreen and the video-file input mode.
 2. ✅ **Hero visual:** the thread particle system shaped by the silhouette mask, with the attract-mode drift.
 3. ✅ **Interaction:** the state machine, hand and gesture effects, words blooming from `content.json`, and the clothing palette.
-4. **Polish:** the tapestry and visitor counter, transitions, ambient audio, one theme pack, and a 2-minute demo script.
+4. ✅ **Polish:** the tapestry and visitor counter, transitions, ambient audio, one theme pack, and a 2-minute demo script.
 
 Phase 1 plus a rough version of phase 2 is already enough to show the idea to stakeholders.
 
@@ -162,14 +164,34 @@ Phase 1 plus a rough version of phase 2 is already enough to show the idea to st
 - **Content:** `public/content.json` holds the mark text and the values words. The values are Support, Own, Learn, Initiate and Discern.
 - **Test buttons:** the tuning panel has **Test sparks** and **Test word bloom**, so the effects can be shown without a camera.
 
+### Phase 4: polish (done)
+
+- **Tapestry and visitor counter:**
+  - When a visitor leaves, a strand is added with their thread colours, how energetic their movement was, and how long they stayed. Strands are kept in the browser's local storage for today only and reset each morning. Nothing else is stored.
+  - The strands are drawn as a woven band along the bottom of the screen. Neighbouring strands sway in opposite directions so they keep crossing, which makes X's. Calm visitors give long gentle waves; energetic ones give tighter, wilder ones. Longer visits give bolder strands.
+  - The band is at full strength when nobody's there and dims while someone is in front of the screen.
+  - Attract mode now takes turns gathering into the 99x mark, **today's count** (with the caption "people woven in today"), and the theme greeting when a theme is on. This is the "data vignette" idea from Wonderwall.
+- **Transitions:**
+  - The art fades in when the page loads.
+  - On exit, the released threads drift down into the tapestry while the new strand weaves in from where the visitor stood, with a brief glow. The visitor's colours are held through the exit so the strand gets them.
+  - Captions fade in and out: "Step closer" while someone is far away, cycling hints ("Wave hello", "Raise both hands") until they've made a word bloom, and "Woven in · N today" as they leave.
+  - Theme and mood colours crossfade instead of snapping.
+- **Ambient audio:** a generative pad in D major made with Web Audio (no samples, no new dependency). It's quiet and dark when idle, swells when someone is present, and brightens as they move. There are chimes for sparks, word blooms and new strands. **A** toggles sound. Browsers need a click before sound can play, unless Chrome is started with `--autoplay-policy=no-user-gesture-required`.
+- **Theme packs:** `content.json` holds themes with a date range, greeting, caption, background, palette and optional values. They switch on by date, or from the panel or `?theme=<id>`.
+  - **Avurudu** (Apr 10–16): gold, red and green threads, with the threads gathering into "Avurudu" and the caption "Happy Sinhala & Tamil New Year from 99x".
+  - **Year end** (Dec 20–Jan 2): a second example, with the threads gathering into "Thank you".
+- **Demo script:** [Demo script.md](Demo%20script.md) has a setup checklist, a 2-minute walkthrough with talking points, fallbacks, and an optional theme finale.
+- **Tested** in headless Chrome with the yoga photo as a fake camera: the vignette rotation and captions, a full visit (notice, play hints, word bloom, exit, strand weave-in, count from 6 to 7, exit caption), and the Avurudu theme. A full tapestry of 600 strands didn't change the frame time.
+
 ### Not yet verified
 
 - All testing used still photos in headless Chrome with software rendering:
   - Verified: hands are found and the threads part in the right places, the clothing palette came out correct for a black-and-yellow top, and the word bloom morphs in and out.
   - Not verified: real waving, real raised hands, movement energy, and performance on the demo laptop with three models running.
+  - Not verified: how the ambient audio actually sounds through the lobby speakers (it was only checked to start without errors), and how the captions read from across the room.
 - The defaults (close threshold, motion threshold, hand radius and push, wave sensitivity) need tuning on site, using the panel.
 
 ### Not built yet
 
 - Threads linking two or more people (collaboration).
-- The tapestry and visitor counter visuals, transitions polish, ambient audio and a theme pack (phase 4).
+- A shared tapestry across screens: today each browser keeps its own. A shared one would need a small backend.
