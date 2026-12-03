@@ -5,7 +5,7 @@ export interface Content {
   values: string[];
 }
 
-const FALLBACK: Content = { mark: '99x', values: ['Together'] };
+const FALLBACK: Content = { mark: '99x', values: ['Support', 'Own', 'Learn', 'Initiate', 'Discern'] };
 
 export async function loadContent(): Promise<Content> {
   try {

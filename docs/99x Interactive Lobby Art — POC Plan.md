@@ -159,7 +159,7 @@ Phase 1 plus a rough version of phase 2 is already enough to show the idea to st
   - When the visitor leaves, their strand keeps their colours as it dissolves.
 - **Movement style:** energetic movement speeds up the flow (up to 1.8×) and makes threads inside the body flicker. Calm movement keeps it smooth.
 - **Time of day:** the background and default palette blend between dawn, day, dusk and night keyframes. The panel can lock it to a specific hour for demos.
-- **Content:** `public/content.json` holds the mark text and the values words. **The values are placeholders** until the refreshed 99x values are final.
+- **Content:** `public/content.json` holds the mark text and the values words. The values are Support, Own, Learn, Initiate and Discern.
 - **Test buttons:** the tuning panel has **Test sparks** and **Test word bloom**, so the effects can be shown without a camera.
 
 ### Not yet verified

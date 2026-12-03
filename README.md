@@ -28,7 +28,7 @@ The tuning panel (G → Hands & gestures) has **Test sparks** and **Test word bl
 
 ## Content
 
-Edit `public/content.json` to change the words without touching code: `mark` is the text the threads gather into when idle, `values` are the words that bloom (shown in order, looping). The current values are placeholders until the refreshed 99x values are final.
+Edit `public/content.json` to change the words without touching code: `mark` is the text the threads gather into when idle, `values` are the words that bloom (shown in order, looping). The current values are Support, Own, Learn, Initiate and Discern.
 
 ## Hotkeys
 
@@ -51,6 +51,10 @@ npm run build && npm run preview
 ```
 
 Pick the USB webcam in the tuning panel (G → Source → Camera). Stand roughly 1–2.5 m away with even lighting, then tune **Close shoulder width** so the switch from notice to mirror happens where you want it.
+
+## Hosting
+
+Every push to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`: https://99x-internal.github.io/99x-interactive-art-display/ (Pages source must be set to **GitHub Actions** in the repo settings). Everything runs in the browser, so the hosted page only serves static files and no camera video leaves the visitor's machine. To update the values words, edit `public/content.json` and push.
 
 ## Code map
 
