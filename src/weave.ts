@@ -13,11 +13,12 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
   type IUniform,
-  type Texture,
 } from 'three';
 import { GPUComputationRenderer, type Variable } from 'three/addons/misc/GPUComputationRenderer.js';
 import { config } from './config';
@@ -31,22 +32,38 @@ import quadVert from './shaders/quad.vert?raw';
 import threadFrag from './shaders/thread.frag?raw';
 import threadVert from './shaders/thread.vert?raw';
 import velocityFrag from './shaders/velocity.frag?raw';
+import type { Rgb } from './vision';
+
+export const MAX_HANDS = 4;
+
+export interface HandForce {
+  /** World position and velocity. */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
 
 export interface WeaveFrame {
-  field: Field;
+  /** The threads are drawn into mix(fieldA, fieldB, mix). */
+  fieldA: Field;
+  fieldB: Field;
+  mix: number;
   /** 0 = free drift, 1 = fully drawn into the field. */
   attract: number;
   /** Multiplier on flow speed. */
   flow: number;
+  /** 0..1 flicker from energetic movement. */
+  sparkle: number;
+  hands: HandForce[];
+  palette: [Rgb, Rgb, Rgb];
+  background: Rgb;
 }
 
-const PALETTE = {
-  background: '#04050d',
-  a: '#2de2e6',
-  b: '#3a6bff',
-  c: '#b44dff',
-  body: '#ffffff',
-};
+const BODY_COLOR: Rgb = [1, 1, 1];
+const SPARK_COLOR: Rgb = [1, 0.85, 0.55];
+/** Wave bursts decay with this time constant (seconds). */
+const BURST_DECAY = 0.35;
 
 export class Weave {
   readonly renderer: WebGLRenderer;
@@ -67,6 +84,10 @@ export class Weave {
 
   private time = 0;
   private aspect = 1;
+  private burst = new Vector4(0, 0, 0, 0);
+  private burstAt = -Infinity;
+  private hands = Array.from({ length: MAX_HANDS }, () => new Vector4());
+  private handVel = Array.from({ length: MAX_HANDS }, () => new Vector2());
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -86,7 +107,7 @@ export class Weave {
       fragmentShader: displayFrag,
       uniforms: {
         uTrail: { value: null },
-        uBackground: { value: hexToVec3(PALETTE.background) },
+        uBackground: { value: new Vector3() },
         uExposure: { value: 1 },
       },
       blending: NoBlending,
@@ -125,13 +146,13 @@ export class Weave {
     this.velVar = gpu.addVariable('textureVelocity', common + noise + velocityFrag, vel0);
     gpu.setVariableDependencies(this.posVar, [this.posVar, this.velVar]);
     gpu.setVariableDependencies(this.velVar, [this.posVar, this.velVar]);
-    Object.assign(this.posVar.material.uniforms, sharedUniforms(), {
+    Object.assign(this.posVar.material.uniforms, this.sharedUniforms(), {
       uTime: { value: 0 },
       uDt: { value: 0 },
       uAttract: { value: 0 },
       uSpawnInside: { value: 0 },
     });
-    Object.assign(this.velVar.material.uniforms, sharedUniforms(), {
+    Object.assign(this.velVar.material.uniforms, this.sharedUniforms(), {
       uTime: { value: 0 },
       uDt: { value: 0 },
       uAttract: { value: 0 },
@@ -143,6 +164,10 @@ export class Weave {
       uEdge: { value: 0 },
       uInsideFlow: { value: 0 },
       uResponse: { value: 0 },
+      uHands: { value: this.hands },
+      uHandVel: { value: this.handVel },
+      uHandSweep: { value: 0 },
+      uBurstForce: { value: 0 },
     });
 
     const error = gpu.init();
@@ -162,17 +187,20 @@ export class Weave {
       vertexShader: common + threadVert,
       fragmentShader: threadFrag,
       uniforms: {
-        ...sharedUniforms(),
+        ...this.sharedUniforms(),
         uPos: { value: null },
         uVel: { value: null },
         uSegment: { value: 0.04 },
         uAlpha: { value: 0 },
         uBodyBoost: { value: 1 },
         uAttract: { value: 0 },
-        uColorA: { value: hexToVec3(PALETTE.a) },
-        uColorB: { value: hexToVec3(PALETTE.b) },
-        uColorC: { value: hexToVec3(PALETTE.c) },
-        uBodyColor: { value: hexToVec3(PALETTE.body) },
+        uColorA: { value: new Vector3() },
+        uColorB: { value: new Vector3() },
+        uColorC: { value: new Vector3() },
+        uBodyColor: { value: new Vector3(...BODY_COLOR) },
+        uSparkColor: { value: new Vector3(...SPARK_COLOR) },
+        uSparkle: { value: 0 },
+        uTime: { value: 0 },
       },
       blending: AdditiveBlending,
       transparent: true,
@@ -185,18 +213,39 @@ export class Weave {
     this.particleCount = size * size;
   }
 
+  /** Throw sparks out from a point (world coordinates), e.g. a waving hand. */
+  sparks(x: number, y: number) {
+    this.burst.x = x;
+    this.burst.y = y;
+    this.burstAt = this.time;
+  }
+
   render(dtSeconds: number, frame: WeaveFrame) {
     if (!this.gpu || !this.lines) return;
     this.resize();
     const dt = Math.min(dtSeconds, 1 / 20); // avoid jumps after a stall or tab switch
     this.time += dt;
 
+    this.burst.z = Math.exp(-(this.time - this.burstAt) / BURST_DECAY);
+    if (this.burst.z < 0.01) this.burst.z = 0;
+    this.burst.w = config.sparkRadius;
+
+    this.hands.forEach((h, i) => {
+      const hand = frame.hands[i];
+      h.set(hand?.x ?? 0, hand?.y ?? 0, config.handRadius, hand ? config.handPush : 0);
+      this.handVel[i].set(hand?.vx ?? 0, hand?.vy ?? 0);
+    });
+
     const shared = {
       uAspect: this.aspect,
       uLifeMin: config.lifeMin,
       uLifeMax: Math.max(config.lifeMin, config.lifeMax),
-      uField: frame.field.texture,
-      uFieldXform: frame.field.xform,
+      uFieldA: frame.fieldA.texture,
+      uFieldB: frame.fieldB.texture,
+      uFieldXformA: frame.fieldA.xform,
+      uFieldXformB: frame.fieldB.xform,
+      uFieldMix: frame.mix,
+      uBurst: this.burst,
     };
     setUniforms(this.posVar.material.uniforms, {
       ...shared,
@@ -218,17 +267,25 @@ export class Weave {
       uEdge: config.edge,
       uInsideFlow: config.insideFlow,
       uResponse: config.response,
+      uHandSweep: config.handSweep,
+      uBurstForce: config.sparkForce,
     });
     this.gpu.compute();
 
-    setUniforms(this.lines.material.uniforms, {
+    const u = this.lines.material.uniforms;
+    setUniforms(u, {
       ...shared,
       uPos: this.gpu.getCurrentRenderTarget(this.posVar).texture,
       uVel: this.gpu.getCurrentRenderTarget(this.velVar).texture,
       uAlpha: config.threadAlpha,
       uBodyBoost: config.bodyBoost,
       uAttract: frame.attract,
+      uSparkle: frame.sparkle,
+      uTime: this.time,
     });
+    (u.uColorA.value as Vector3).set(...frame.palette[0]);
+    (u.uColorB.value as Vector3).set(...frame.palette[1]);
+    (u.uColorC.value as Vector3).set(...frame.palette[2]);
 
     // Fade the previous trails into the next buffer, then add this frame's segments on top.
     const [prev, next] = this.trails;
@@ -241,6 +298,7 @@ export class Weave {
 
     this.displayMaterial.uniforms.uTrail.value = next.texture;
     this.displayMaterial.uniforms.uExposure.value = config.exposure;
+    (this.displayMaterial.uniforms.uBackground.value as Vector3).set(...frame.background);
     this.quad.material = this.displayMaterial;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.quadScene, this.quadCamera);
@@ -269,24 +327,22 @@ export class Weave {
   private createTrailTarget() {
     return new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   }
+
+  private sharedUniforms(): Record<string, IUniform> {
+    return {
+      uAspect: { value: 1 },
+      uLifeMin: { value: 1 },
+      uLifeMax: { value: 1 },
+      uFieldA: { value: null },
+      uFieldB: { value: null },
+      uFieldXformA: { value: null },
+      uFieldXformB: { value: null },
+      uFieldMix: { value: 0 },
+      uBurst: { value: this.burst },
+    };
+  }
 }
 
-function sharedUniforms(): Record<string, IUniform> {
-  return {
-    uAspect: { value: 1 },
-    uLifeMin: { value: 1 },
-    uLifeMax: { value: 1 },
-    uField: { value: null },
-    uFieldXform: { value: null },
-  };
-}
-
-function setUniforms(uniforms: Record<string, IUniform>, values: Record<string, number | Texture | object>) {
+function setUniforms(uniforms: Record<string, IUniform>, values: Record<string, unknown>) {
   for (const [key, value] of Object.entries(values)) uniforms[key].value = value;
-}
-
-/** Hex colour as a raw (non-colour-managed) vec3, since these shaders write display values directly. */
-function hexToVec3(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  return new Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }

@@ -15,6 +15,21 @@ The camera only works on `localhost` or over HTTPS. If the models are missing, r
 
 To use a recording instead of the webcam, press **V**, drop a video file on the page, or open `/?video=/clips/demo.mp4` (files in `public/` are served from `/`).
 
+## Interacting
+
+- **Walk up:** the threads lean toward you, then weave your silhouette once you're close (about 1.5 m).
+- **Move your hands:** threads part around your palms and get swept along.
+- **Wave:** sparks burst from your hand.
+- **Raise both hands above your head:** your figure morphs into a values word for a few seconds.
+- **Stand still for about 3 s:** the figure settles.
+- **Colours:** threads take colour from your clothing; with nobody there, the palette follows the time of day.
+
+The tuning panel (G → Hands & gestures) has **Test sparks** and **Test word bloom** buttons for trying the effects without a camera.
+
+## Content
+
+Edit `public/content.json` to change the words without touching code: `mark` is the text the threads gather into when idle, `values` are the words that bloom (shown in order, looping). The current values are placeholders until the refreshed 99x values are final.
+
 ## Hotkeys
 
 The page opens showing only the art. Use these to bring up the tools:
@@ -42,8 +57,12 @@ Pick the USB webcam in the tuning panel (G → Source → Camera). Stand roughly
 - `src/source.ts` — webcam / video-file input
 - `src/vision.ts` — MediaPipe segmentation + pose, motion energy → `Features`
 - `src/state.ts` — attract / notice / mirror / play / portrait / exit
-- `src/choreography.ts` — maps the state to what the threads do (target, pull strength, flow speed)
-- `src/field.ts` — target fields (silhouette or the 99x mark): mask, distance field, edge normals
+- `src/gestures.ts` — hand tracking across frames, wave and both-hands-raised detection
+- `src/choreography.ts` — maps the state to what the threads do (shape morphs, pull strength, flow speed, word blooms)
+- `src/mood.ts` — time-of-day mood and turning clothing colours into thread colours
+- `src/mapping.ts` — where the video sits on screen (cover fit, mirroring)
+- `src/content.ts` — loads `public/content.json`
+- `src/field.ts` — target fields (silhouette, the 99x mark, or a word): mask, distance field, edge normals
 - `src/weave.ts` + `src/shaders/` — GPU thread simulation and trail rendering (three.js)
 - `src/debug.ts` — debug overlay (video, mask, landmarks)
 - `src/config.ts` — tunable parameters

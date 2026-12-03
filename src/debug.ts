@@ -3,7 +3,7 @@
 import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { config } from './config';
 import type { State } from './state';
-import type { Features, Mask } from './vision';
+import type { Features, Hand, Mask } from './vision';
 
 const STATE_COLORS: Record<State, string> = {
   attract: '#8a8aff',
@@ -69,6 +69,7 @@ export class DebugView {
 
     if (config.showLandmarks) {
       features.poses.forEach((pose, i) => this.drawPose(pose, rect, POSE_COLORS[i % POSE_COLORS.length], dpr));
+      for (const hand of features.hands) this.drawHand(hand, rect, dpr);
     }
 
     ctx.restore();
@@ -121,6 +122,21 @@ export class DebugView {
       ctx.arc(px(i), py(i), 3.5 * dpr, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  private drawHand(hand: Hand, rect: Rect, dpr: number) {
+    const { ctx } = this;
+    ctx.fillStyle = '#ffd54d';
+    for (const l of hand.landmarks) {
+      ctx.beginPath();
+      ctx.arc(rect.x + l.x * rect.w, rect.y + l.y * rect.h, 2.5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ffd54d';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    ctx.arc(rect.x + hand.x * rect.w, rect.y + hand.y * rect.h, 14 * dpr, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
 

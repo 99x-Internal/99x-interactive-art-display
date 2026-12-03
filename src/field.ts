@@ -1,8 +1,9 @@
-// Target fields the threads are drawn into: the visitor's silhouette, or the 99x mark in attract mode.
+// Target fields the threads are drawn into: the visitor's silhouette, the 99x mark, or a values word.
 // Packed into one texture: R = sharp mask, G = distance to the mask (pull toward the nearest point of it),
 // B = narrow blur (its gradient is the inward normal at the edge).
 
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector4 } from 'three';
+import type { VideoMapping } from './mapping';
 
 /** Edge blur radius as a fraction of field width. */
 const EDGE_RADIUS = 0.015;
@@ -53,13 +54,8 @@ export class Field {
     this.texture.needsUpdate = true;
   }
 
-  /** Map the field onto the video's cover-fit rect on screen, optionally mirrored. */
-  fitVideo(videoWidth: number, videoHeight: number, screenWidth: number, screenHeight: number, mirror: boolean) {
-    const scale = Math.max(screenWidth / videoWidth, screenHeight / videoHeight);
-    const w = (videoWidth * scale) / screenWidth;
-    const h = (videoHeight * scale) / screenHeight;
-    const x0 = (1 - w) / 2;
-    const y0 = (1 - h) / 2;
+  /** Map the field onto the video's rect on screen. */
+  fitVideo({ x0, y0, w, h, mirror }: VideoMapping) {
     if (mirror) this.xform.set(-1 / w, -1 / h, 1 + x0 / w, 1 + y0 / h);
     else this.xform.set(1 / w, -1 / h, -x0 / w, 1 + y0 / h);
   }
@@ -69,8 +65,8 @@ export class Field {
   }
 }
 
-/** A field covering the whole screen with the 99x mark centred in it. */
-export function createMarkField(aspect: number, text = '99x'): Field {
+/** A field covering the whole screen with `text` (the 99x mark or a word) centred in it. */
+export function createTextField(aspect: number, text: string): Field {
   const width = 192;
   const height = Math.max(8, Math.round(width / aspect));
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;

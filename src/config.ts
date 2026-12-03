@@ -41,6 +41,25 @@ export const config = {
   bodyBoost: 1.4,
   exposure: 1.4,
 
+  // Hands and gestures
+  /** Radius (world units, screen height = 1) within which a hand pushes threads aside. */
+  handRadius: 0.14,
+  handPush: 0.8,
+  /** How much threads near a hand are carried along with its motion. */
+  handSweep: 0.6,
+  sparkRadius: 0.3,
+  sparkForce: 6,
+  /** How long a values word stays after both hands are raised. */
+  bloomSec: 5,
+  /** Extra wait after a bloom before another can start. */
+  bloomCooldownSec: 3,
+
+  // Colour
+  /** Take thread colours from the visitor's clothing. */
+  clothingPalette: true,
+  /** Hour of day for the mood (0–24), or -1 to follow the clock. */
+  moodHour: -1,
+
   // Attract mode
   gatherEverySec: 24,
   gatherForSec: 9,

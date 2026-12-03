@@ -1,6 +1,6 @@
 # 99x Interactive Lobby Art — POC Plan
 
-Dec 1, 2026 · @Kalana · Updated Dec 2, 2026 (phases 1 and 2 built, see [Progress](#progress))
+Dec 1, 2026 · @Kalana · Updated Dec 3, 2026 (phases 1–3 built, see [Progress](#progress))
 
 The POC is a web page that turns a laptop webcam and a screen into a lobby art piece. It's modelled on Intel's Wonderwall and Uber's The Stream, but made personal to 99x.
 
@@ -61,12 +61,13 @@ Everything runs in the browser and on the device. No camera frames are stored or
 ```
 webcam (getUserMedia)
   → vision loop @ ~15–30 fps (requestVideoFrameCallback)
-      MediaPipe: selfie segmentation (mask) + pose + hands
+      MediaPipe: selfie segmentation (mask) + pose + hands (hands only when someone is close)
       + cheap frame-difference "motion energy"
   → features: mask texture, keypoints, hand positions,
               distance (from shoulder width), people count, clothing palette
   → state machine (attract → notice → mirror → play → portrait → exit)
-  → choreography: state → target field, pull strength, flow speed (eased)
+  → gestures: tracked hands, wave → sparks, both hands up → word bloom
+  → choreography: state → target shape (morphing), pull strength, flow speed (eased)
   → renderer @ 60 fps (WebGL): GPU particles in a curl-noise flow field,
       pulled into a target field (silhouette or 99x mark),
       drawn into a fading feedback buffer = thread trails
@@ -98,7 +99,7 @@ The same web code can run on a mini PC with a dedicated GPU, a wide-angle or dep
 
 1. ✅ **Skeleton:** camera, segmentation and pose, a debug overlay with landmarks, FPS and current state, plus fullscreen and the video-file input mode.
 2. ✅ **Hero visual:** the thread particle system shaped by the silhouette mask, with the attract-mode drift.
-3. **Interaction:** the state machine, hand and gesture effects, words blooming from `content.json`, and the clothing palette.
+3. ✅ **Interaction:** the state machine, hand and gesture effects, words blooming from `content.json`, and the clothing palette.
 4. **Polish:** the tapestry and visitor counter, transitions, ambient audio, one theme pack, and a 2-minute demo script.
 
 Phase 1 plus a rough version of phase 2 is already enough to show the idea to stakeholders.
@@ -142,14 +143,33 @@ Phase 1 plus a rough version of phase 2 is already enough to show the idea to st
   - Attract mode gathers the threads into the 99x mark for about 9 s out of every 24 s.
   - The threads are released before they switch between the mark and a person, so they never snap from one shape to the other.
 
+### Phase 3: interaction (done)
+
+- **Hands:** MediaPipe HandLandmarker finds up to 4 hands. It's the most expensive model, so it only runs when someone is close (mirror, play or portrait). Palms are tracked across frames to get their velocity.
+  - Threads near a palm are pushed aside and swept along with the hand's movement. Hands can pull threads out through the silhouette's edge.
+- **Wave → sparks:** a wave is detected when a hand reverses direction twice within 1.2 s, with each swing covering at least 4% of the frame width. It throws threads outward from the hand, and they flash warm white.
+- **Both hands up → a values word blooms:** both wrists above the nose for 0.4 s morphs the figure into the next word from `content.json` for 5 s, then it morphs back. There's a cooldown before the next word.
+  - The renderer now blends two target shapes, so every change of shape (mark, person or word) is a smooth morph rather than a release-and-regather.
+- **Raised hand → play:** play now triggers on any wrist above the shoulders (previously above the nose).
+- **Clothing palette:**
+  - Every 0.5 s, the torso of the nearest person (between shoulders and hips, inside the silhouette) is sampled from a 64×36 copy of the frame and grouped into its 3 main colours.
+  - Each hue is kept but made vivid, so the threads glow.
+  - Black, white and grey clothing has no usable hue, so it falls back to the mood palette.
+  - Only those colour values are kept; no image data is stored.
+  - When the visitor leaves, their strand keeps their colours as it dissolves.
+- **Movement style:** energetic movement speeds up the flow (up to 1.8×) and makes threads inside the body flicker. Calm movement keeps it smooth.
+- **Time of day:** the background and default palette blend between dawn, day, dusk and night keyframes. The panel can lock it to a specific hour for demos.
+- **Content:** `public/content.json` holds the mark text and the values words. **The values are placeholders** until the refreshed 99x values are final.
+- **Test buttons:** the tuning panel has **Test sparks** and **Test word bloom**, so the effects can be shown without a camera.
+
 ### Not yet verified
 
-- Testing so far used a still photo in headless Chrome with software rendering. Real webcam movement, the play state and performance on the demo laptop still need a live check.
-- The defaults (close threshold, motion threshold, particle count and thread look) need tuning on site, using the panel.
+- All testing used still photos in headless Chrome with software rendering:
+  - Verified: hands are found and the threads part in the right places, the clothing palette came out correct for a black-and-yellow top, and the word bloom morphs in and out.
+  - Not verified: real waving, real raised hands, movement energy, and performance on the demo laptop with three models running.
+- The defaults (close threshold, motion threshold, hand radius and push, wave sensitivity) need tuning on site, using the panel.
 
-### Next: phase 3
+### Not built yet
 
-- Hand tracking with HandLandmarker: hands pull threads aside, and a wave sends out sparks.
-- Words from `content.json` bloom when both hands are raised.
-- The thread palette comes from clothing colours. The thread renderer already takes its colours as uniforms, so the palette can be swapped in.
-- Time of day changes the mood.
+- Threads linking two or more people (collaboration).
+- The tapestry and visitor counter visuals, transitions polish, ambient audio and a theme pack (phase 4).
