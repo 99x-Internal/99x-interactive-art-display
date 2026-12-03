@@ -174,7 +174,7 @@ Phase 1 plus a rough version of phase 2 is already enough to show the idea to st
 - **Transitions:**
   - The art fades in when the page loads.
   - On exit, the released threads drift down into the tapestry while the new strand weaves in from where the visitor stood, with a brief glow. The visitor's colours are held through the exit so the strand gets them.
-  - Captions fade in and out: "Step closer" while someone is far away, gesture hints for a close visitor, each shown until they've done it ("Wave hello" is on by default; "Raise both hands" is off by default and can be switched on in the panel), and "Woven in · N today" as they leave.
+  - Captions fade in and out: "Step closer" while someone is far away, gesture hints for a close visitor, each shown until they've done it ("Hello" is on by default; "Raise both hands" is off by default and can be switched on in the panel), and "Woven in · N today" as they leave.
   - Theme and mood colours crossfade instead of snapping.
 - **Ambient audio:** a generative pad in D major made with Web Audio (no samples, no new dependency). It's quiet and dark when idle, swells when someone is present, and brightens as they move. There are chimes for sparks, word blooms and new strands. Sound is **off by default**; **A** or the panel turns it on. Browsers need a click before sound can play, unless Chrome is started with `--autoplay-policy=no-user-gesture-required`.
 - **Theme packs:** `content.json` holds themes with a date range, greeting, caption, background, palette and optional values. They switch on by date, or from the panel or `?theme=<id>`.

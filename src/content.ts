@@ -43,7 +43,7 @@ export const FALLBACK_CONTENT: Content = {
   values: ['Support', 'Own', 'Learn', 'Initiate', 'Discern'],
   captions: {
     notice: 'Step closer',
-    waveHint: 'Wave hello',
+    waveHint: 'Hello',
     bloomHint: 'Raise both hands',
     exit: 'Woven in · {n} today',
     count: 'people woven in today',

@@ -55,7 +55,7 @@ To use a recording instead of the webcam, press **V**, drop a video file on the 
 - **Stand still for about 3 s:** the figure settles.
 - **Colours:** threads take colour from your clothing; with nobody there, the palette follows the time of day.
 - **Walk away:** your threads flow down into the **tapestry** along the bottom of the screen, and your strand (your colours; calm or energetic depending on how you moved) weaves in. The tapestry grows through the day and starts fresh each morning.
-- **Nobody there:** the threads drift, then take turns gathering into the 99x mark, today's visitor count, and the theme greeting (if a theme is on). Short captions guide visitors ("Step closer", "Wave hello"). The "Raise both hands" hint is off by default; switch it on in the panel (G → Content & theme).
+- **Nobody there:** the threads drift, then take turns gathering into the 99x mark, today's visitor count, and the theme greeting (if a theme is on). Short captions guide visitors ("Step closer", "Hello"). The "Raise both hands" hint is off by default; switch it on in the panel (G → Content & theme).
 
 The tuning panel (G) has **Test sparks** and **Test word bloom** (Hands & gestures) and **Add test strand** / **Clear tapestry** (Tapestry) for trying things without a camera.
 
